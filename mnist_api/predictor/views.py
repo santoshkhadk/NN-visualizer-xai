@@ -99,7 +99,7 @@ def explain_digit(request):
 
             # 2️⃣ Integrated Gradients explanation
          # ensure this function is imported
-            ig_result = integrated_gradients(X, top_k=3)
+            ig_result = integrated_gradients(X, top_k=3, deactivate=deactivate)
 
 # Merge into your explanation dict
 

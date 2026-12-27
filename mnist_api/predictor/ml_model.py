@@ -26,6 +26,14 @@ def softmax(x):
     e = np.exp(x - np.max(x, axis=1, keepdims=True))
     return e / np.sum(e, axis=1, keepdims=True)
 
+def neuron_mask(deactivate=()):
+    """1.0 for active hidden neurons, 0.0 for the ones switched off."""
+    mask = np.ones(W1.shape[1])
+    for n in deactivate:
+        if 0 <= n < mask.size:
+            mask[n] = 0.0
+    return mask
+
 def predict_top3(X):
     """
     X: numpy array of shape (1, 784), values normalized 0-1
@@ -162,16 +170,22 @@ def train_on_sample(X, y_true):
     return softmax(relu(X @ W1 + b1) @ W2 + b2)
 
     
-def saliency_map(X):
+def saliency_map(X, deactivate=()):
     """
+    Args:
+        X: Input array (1, 784)
+        deactivate: hidden neuron indices to leave out of the network
+
     Returns:
         importance: pixel importance (28x28)
         probs: output probabilities
         a1: hidden layer activations
     """
+    mask = neuron_mask(deactivate)
+
     # Forward
     z1 = X @ W1 + b1
-    a1 = relu(z1)
+    a1 = relu(z1) * mask
     z2 = a1 @ W2 + b2
     probs = softmax(z2)
 
@@ -180,7 +194,7 @@ def saliency_map(X):
     dz2 = np.zeros_like(z2)
     dz2[0, pred_class] = 1
     da1 = dz2 @ W2.T
-    dz1 = da1 * (z1 > 0)
+    dz1 = da1 * (z1 > 0) * mask
     dX = dz1 @ W1.T
     importance = np.abs(dX)
 
@@ -304,8 +318,8 @@ def explain_with_deactivation(X, deactivate=[], top_k=3):
         top_neuron_maps.append(pixel_map)
         top_neuron_class_contribs.append(float(neuron_contrib_values[i]))
 
-    # Pixel saliency map (using original X)
-    pixel_heatmap, _, _ = saliency_map(X)
+    # Pixel saliency map of the network with the selected neurons switched off
+    pixel_heatmap, _, _ = saliency_map(X, deactivate)
     pixel_heatmap = pixel_heatmap - pixel_heatmap.min()
     pixel_heatmap = pixel_heatmap / (pixel_heatmap.max() + 1e-8)
 
@@ -318,7 +332,7 @@ def explain_with_deactivation(X, deactivate=[], top_k=3):
         "predicted_class": predicted_class,
         "neuron_class_contribs": top_neuron_class_contribs
     }
-def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3):
+def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3, deactivate=()):
     """
     Compute Integrated Gradients for input X.
     
@@ -328,6 +342,7 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
         baseline: numpy array same shape as X, default all zeros
         steps: number of interpolation steps
         top_k: number of top neurons to highlight
+        deactivate: hidden neuron indices to leave out of the network
 
     Returns:
         dict with:
@@ -341,8 +356,10 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
     if baseline is None:
         baseline = np.zeros_like(X)
     
+    mask = neuron_mask(deactivate)
+
     # Forward pass to get prediction if target_class is None
-    _, probs, a1 = saliency_map(X)
+    _, probs, a1 = saliency_map(X, deactivate)
     if target_class is None:
         target_class = int(np.argmax(probs))
     
@@ -353,14 +370,14 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
     for i in range(steps + 1):
         x_step = baseline + (i / steps) * (X - baseline)
         z1 = x_step @ W1 + b1
-        a1_step = relu(z1)
+        a1_step = relu(z1) * mask
         z2 = a1_step @ W2 + b2
 
         # Grad of output w.r.t hidden layer
         dz2 = np.zeros_like(z2)
         dz2[0, target_class] = 1
         da1 = dz2 @ W2.T
-        dz1 = da1 * (z1 > 0)
+        dz1 = da1 * (z1 > 0) * mask
 
         # Grad of output w.r.t input pixels
         dX = dz1 @ W1.T
@@ -371,7 +388,7 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
 
     # The class logit is linear in the hidden activations, so a neuron's
     # integrated gradient is exactly its activation change times its weight
-    baseline_a1 = relu(baseline @ W1 + b1)
+    baseline_a1 = relu(baseline @ W1 + b1) * mask
     neuron_ig = (a1[0] - baseline_a1[0]) * W2[:, target_class]
 
     # Top_k neurons by IG

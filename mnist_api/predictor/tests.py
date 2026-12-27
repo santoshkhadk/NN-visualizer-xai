@@ -121,27 +121,47 @@ class ExplainDigitTests(ApiTestCase):
         )
         self.assertAlmostEqual(sum(ablated["output_probs"][0]), 1.0)
 
+    def test_explanations_describe_network_without_deactivated_neurons(self):
+        baseline = self.explain()
+        top = baseline["top_neurons_ig_idx"]
+
+        ablated = self.explain(deactivate_neurons=top)
+
+        self.assertEqual([ablated["neuron_ig"][n] for n in top], [0.0] * len(top))
+        self.assertTrue(set(top).isdisjoint(ablated["top_neurons_ig_idx"]))
+        for key in ("pixel_heatmap", "pixel_ig"):
+            with self.subTest(key=key):
+                self.assertFalse(np.allclose(ablated[key], baseline[key]))
+
 
 class IntegratedGradientsTests(ApiTestCase):
     def setUp(self):
         super().setUp()
         _, self.X = ml_model.preprocess_canvas_image(SEVEN)
-        self.result = ml_model.integrated_gradients(self.X)
 
-    def logits(self, X):
-        return (ml_model.relu(X @ ml_model.W1 + ml_model.b1) @ ml_model.W2 + ml_model.b2)[0]
+    def logit_gain(self, deactivate):
+        mask = np.ones(ml_model.W1.shape[1])
+        mask[list(deactivate)] = 0.0
 
-    def logit_gain(self):
-        target = int(np.argmax(self.logits(self.X)))
-        return self.logits(self.X)[target] - self.logits(np.zeros_like(self.X))[target]
+        def logits(X):
+            hidden = ml_model.relu(X @ ml_model.W1 + ml_model.b1) * mask
+            return (hidden @ ml_model.W2 + ml_model.b2)[0]
 
-    def test_pixel_attributions_sum_to_logit_difference(self):
-        self.assertAlmostEqual(self.result["pixel_ig"].sum(), self.logit_gain(), delta=0.05)
+        target = int(np.argmax(logits(self.X)))
+        return logits(self.X)[target] - logits(np.zeros_like(self.X))[target]
 
-    def test_neuron_attributions_sum_to_logit_difference(self):
-        self.assertAlmostEqual(self.result["neuron_ig"].sum(), self.logit_gain(), places=6)
+    def test_attributions_sum_to_logit_difference(self):
+        top = ml_model.integrated_gradients(self.X)["top_neurons_idx"].tolist()
+
+        for deactivate in ((), top):
+            with self.subTest(deactivate=deactivate):
+                result = ml_model.integrated_gradients(self.X, deactivate=deactivate)
+                expected = self.logit_gain(deactivate)
+
+                self.assertAlmostEqual(result["pixel_ig"].sum(), expected, delta=0.05)
+                self.assertAlmostEqual(result["neuron_ig"].sum(), expected, places=6)
 
     def test_top_neuron_maps_are_normalised(self):
-        for neuron_map in self.result["top_neurons_ig_maps"]:
+        for neuron_map in ml_model.integrated_gradients(self.X)["top_neurons_ig_maps"]:
             self.assertAlmostEqual(neuron_map.min(), 0.0)
             self.assertAlmostEqual(neuron_map.max(), 1.0, places=5)
