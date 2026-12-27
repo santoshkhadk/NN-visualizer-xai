@@ -27,10 +27,12 @@ function ExplainHeatmap({ canvasRef }) {
 
   const [deactivated, setDeactivated] = useState([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const latestRequest = useRef(0);
 
   const explainDigit = async (deactivate = deactivated) => {
     const requestId = ++latestRequest.current;
+    setLoading(true);
 
     try {
       const result = await postJson("explain_digit", {
@@ -62,6 +64,8 @@ function ExplainHeatmap({ canvasRef }) {
       if (exp.top_neurons_ig_idx) setTopNeuronsIGIdx(exp.top_neurons_ig_idx);
     } catch (err) {
       if (requestId === latestRequest.current) setError(err.message);
+    } finally {
+      if (requestId === latestRequest.current) setLoading(false);
     }
   };
 
@@ -87,7 +91,9 @@ function ExplainHeatmap({ canvasRef }) {
 
   return (
     <div style={{ marginTop: "20px" }}>
-      <button onClick={() => explainDigit()}>Explain Prediction</button>
+      <button onClick={() => explainDigit()} disabled={loading}>
+        {loading ? "Explaining…" : "Explain Prediction"}
+      </button>
 
       {error && <p role="alert" style={{ color: "#ff8080" }}>{error}</p>}
 

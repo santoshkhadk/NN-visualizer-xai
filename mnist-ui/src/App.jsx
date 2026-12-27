@@ -10,6 +10,11 @@ function App() {
   const drawing = useRef(false);
   const [predictions, setPredictions] = useState(null);
   const [error, setError] = useState("");
+  const [explainKey, setExplainKey] = useState(0);
+
+  // An explanation describes one drawing and one set of weights, so it is
+  // dropped (by remounting the panel) whenever either of them changes
+  const dropExplanation = () => setExplainKey((k) => k + 1);
 
   const canvasPoint = (e) => {
     const canvas = canvasRef.current;
@@ -59,6 +64,7 @@ function App() {
     ctx.fillRect(0, 0, 280, 280);
     setPredictions(null);
     setError("");
+    dropExplanation();
   };
 
   const predictDigit = async () => {
@@ -93,10 +99,16 @@ function App() {
 
       <CorrectionBox
         canvasRef={canvasRef}
-        onTrained={predictDigit}
-        onReset={() => predictions && predictDigit()}
+        onTrained={() => {
+          dropExplanation();
+          predictDigit();
+        }}
+        onReset={() => {
+          dropExplanation();
+          if (predictions) predictDigit();
+        }}
       />
-      <ExplainHeatmap canvasRef={canvasRef} />
+      <ExplainHeatmap key={explainKey} canvasRef={canvasRef} />
     </div>
   );
 }

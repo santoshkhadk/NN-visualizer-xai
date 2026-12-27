@@ -6,15 +6,15 @@ Interactive Neural Network Visualizer demonstrating forward pass, backpropagatio
 Draw a digit in the browser and a small 784-128-10 network, written in plain NumPy, classifies it. The web app then lets you:
 
 - **Predict** – see the top 3 digits and their probabilities.
-- **Correct** – enter the right digit to run one training step on your drawing. Corrections are kept in memory only: they are never written to disk and reset when the server restarts.
+- **Correct** – enter the right digit to run one training step on your drawing. Corrections are kept in memory only: they are never written to disk and reset when the server restarts. **Reset Model** discards them straight away.
 - **Explain** – view the 28×28 image the model actually received, a pixel saliency map, the pixel maps and class contributions of the top hidden neurons, Integrated Gradients for pixels and neurons, and the hidden-layer activations.
-- **Deactivate neurons** – switch hidden neurons off and watch the output probabilities change.
+- **Deactivate neurons** – switch hidden neurons off and watch the output probabilities and every explanation update for the network without them.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
-| `mnist_api/` | Django API: `predict_digit`, `correct_digit` and `explain_digit` under `/api/` |
+| `mnist_api/` | Django API: `predict_digit`, `correct_digit`, `reset_model` and `explain_digit` under `/api/` |
 | `mnist-ui/` | React + Vite front end |
 | `MNISTdataset.ipynb` | Trains the network and saves `mnist_xai_2500.npz` |
 | `xor_nn_visualizer.ipynb` | XOR network visualizer (notebook only, not part of the web app) |

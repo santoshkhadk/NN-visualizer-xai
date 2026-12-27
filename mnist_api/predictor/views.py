@@ -37,7 +37,7 @@ def predict_digit(request):
             top3 = predict_top3(X)
 
           
-            response = [{"digit": digit, "probability": round(prob, 2)} for digit, prob in top3]
+            response = [{"digit": digit, "probability": round(prob, 4)} for digit, prob in top3]
 
             return JsonResponse({"predictions": response})
 
