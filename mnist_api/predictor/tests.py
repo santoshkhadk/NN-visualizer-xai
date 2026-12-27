@@ -131,11 +131,15 @@ class IntegratedGradientsTests(ApiTestCase):
     def logits(self, X):
         return (ml_model.relu(X @ ml_model.W1 + ml_model.b1) @ ml_model.W2 + ml_model.b2)[0]
 
-    def test_pixel_attributions_sum_to_logit_difference(self):
+    def logit_gain(self):
         target = int(np.argmax(self.logits(self.X)))
-        expected = self.logits(self.X)[target] - self.logits(np.zeros_like(self.X))[target]
+        return self.logits(self.X)[target] - self.logits(np.zeros_like(self.X))[target]
 
-        self.assertAlmostEqual(self.result["pixel_ig"].sum(), expected, delta=0.05)
+    def test_pixel_attributions_sum_to_logit_difference(self):
+        self.assertAlmostEqual(self.result["pixel_ig"].sum(), self.logit_gain(), delta=0.05)
+
+    def test_neuron_attributions_sum_to_logit_difference(self):
+        self.assertAlmostEqual(self.result["neuron_ig"].sum(), self.logit_gain(), places=6)
 
     def test_top_neuron_maps_are_normalised(self):
         for neuron_map in self.result["top_neurons_ig_maps"]:

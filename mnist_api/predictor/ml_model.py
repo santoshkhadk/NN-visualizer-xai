@@ -348,7 +348,6 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
     
     # Initialize accumulators
     pixel_gradients = np.zeros_like(X)
-    neuron_gradients = np.zeros(a1.shape[1])
     
     # Linear interpolation between baseline and input
     for i in range(steps + 1):
@@ -356,8 +355,6 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
         z1 = x_step @ W1 + b1
         a1_step = relu(z1)
         z2 = a1_step @ W2 + b2
-        exp = np.exp(z2 - np.max(z2, axis=1, keepdims=True))
-        probs_step = exp / np.sum(exp, axis=1, keepdims=True)
 
         # Grad of output w.r.t hidden layer
         dz2 = np.zeros_like(z2)
@@ -368,11 +365,14 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
         # Grad of output w.r.t input pixels
         dX = dz1 @ W1.T
         pixel_gradients += dX
-        neuron_gradients += a1_step[0] * W2[:, target_class]
 
     # steps + 1 points were sampled along the path, endpoints included
     pixel_ig = (X - baseline) * (pixel_gradients / (steps + 1))
-    neuron_ig = neuron_gradients / (steps + 1)
+
+    # The class logit is linear in the hidden activations, so a neuron's
+    # integrated gradient is exactly its activation change times its weight
+    baseline_a1 = relu(baseline @ W1 + b1)
+    neuron_ig = (a1[0] - baseline_a1[0]) * W2[:, target_class]
 
     # Top_k neurons by IG
     top_neurons_idx = neuron_ig.argsort()[::-1][:top_k]
