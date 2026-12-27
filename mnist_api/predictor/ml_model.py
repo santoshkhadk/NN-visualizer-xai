@@ -115,6 +115,7 @@ def train_on_sample(X, y_true):
     X: shape (1,784)
     y_true: int 0-9
     Updates global weights W1,b1,W2,b2 in memory only
+    Returns: output probabilities after the update
     """
 
     global W1, b1, W2, b2
@@ -145,7 +146,7 @@ def train_on_sample(X, y_true):
     W2 -= learning_rate * dW2
     b2 -= learning_rate * db2
 
-    return probs
+    return softmax(relu(X @ W1 + b1) @ W2 + b2)
 
     
 def saliency_map(X):

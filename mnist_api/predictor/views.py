@@ -39,12 +39,14 @@ def correct_digit(request):
             data = json.loads(request.body)
 
             data_url = data.get("image")
-            label = int(data.get("label"))
+            label = data.get("label")
 
-            if data_url is None:
+            if not data_url:
                 return JsonResponse({"error": "No image"}, status=400)
+            if isinstance(label, bool) or not isinstance(label, int) or not 0 <= label <= 9:
+                return JsonResponse({"error": "Label must be an integer 0-9"}, status=400)
 
-            X = preprocess_canvas_image(data_url)
+            _, X = preprocess_canvas_image(data_url)
 
             probs = train_on_sample(X, label)
 
