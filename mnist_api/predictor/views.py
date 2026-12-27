@@ -1,18 +1,32 @@
 import json
 from django.views.decorators.csrf import csrf_exempt
-import base64
-import io
 from django.http import JsonResponse
-from .ml_model import preprocess_canvas_image, predict_top3 ,train_on_sample ,saliency_map,neuron_pixel_contributions,neuron_class_contributions,explain_with_deactivation,integrated_gradients 
-import numpy as np
+from .ml_model import InvalidImageError, preprocess_canvas_image, predict_top3, train_on_sample, explain_with_deactivation, integrated_gradients
 
+
+class BadRequest(Exception):
+    pass
+
+
+def parse_body(request):
+    try:
+        data = json.loads(request.body)
+    except ValueError:
+        raise BadRequest("Request body must be valid JSON")
+    if not isinstance(data, dict):
+        raise BadRequest("Request body must be a JSON object")
+    return data
+
+
+def bad_request(error):
+    return JsonResponse({"error": str(error)}, status=400)
 
 
 @csrf_exempt
 def predict_digit(request):
     if request.method == "POST":
         try:
-            data = json.loads(request.body)
+            data = parse_body(request)
             data_url = data.get("image")  
 
             if not data_url:
@@ -24,10 +38,11 @@ def predict_digit(request):
 
           
             response = [{"digit": digit, "probability": round(prob, 2)} for digit, prob in top3]
-            print(response)
 
             return JsonResponse({"predictions": response})
 
+        except (BadRequest, InvalidImageError) as e:
+            return bad_request(e)
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
 
@@ -36,7 +51,7 @@ def predict_digit(request):
 def correct_digit(request):
     if request.method == "POST":
         try:
-            data = json.loads(request.body)
+            data = parse_body(request)
 
             data_url = data.get("image")
             label = data.get("label")
@@ -55,6 +70,8 @@ def correct_digit(request):
                 "new_prediction": int(probs.argmax())
             })
 
+        except (BadRequest, InvalidImageError) as e:
+            return bad_request(e)
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
 
@@ -63,12 +80,16 @@ def correct_digit(request):
 def explain_digit(request):
     if request.method == "POST":
         try:
-            data = json.loads(request.body)
+            data = parse_body(request)
             img = data.get("image")
             deactivate = data.get("deactivate_neurons", [])
 
             if not img:
                 return JsonResponse({"error": "No image provided"}, status=400)
+            if not isinstance(deactivate, list) or any(
+                isinstance(n, bool) or not isinstance(n, int) for n in deactivate
+            ):
+                return JsonResponse({"error": "deactivate_neurons must be a list of neuron indices"}, status=400)
 
             # Preprocess image
             digit_28x28, X = preprocess_canvas_image(img)
@@ -100,6 +121,8 @@ def explain_digit(request):
                 "processed_image": digit_28x28.tolist(),
             })
 
+        except (BadRequest, InvalidImageError) as e:
+            return bad_request(e)
         except Exception as e:
             print("Explain Error:", e)
             return JsonResponse({"error": str(e)}, status=500)

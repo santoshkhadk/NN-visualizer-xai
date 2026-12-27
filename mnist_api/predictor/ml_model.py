@@ -6,6 +6,10 @@ import base64
 from io import BytesIO
 
 
+class InvalidImageError(ValueError):
+    """The submitted canvas image cannot be used as model input."""
+
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 model_path = os.path.join(BASE_DIR, "mnist_xai_2500.npz")
 data = np.load(model_path)
@@ -94,12 +98,21 @@ def preprocess_canvas_image(data_url):
             digit_flat: flattened array of shape (1, 784)
     """
     # Decode base64 header
+    if not isinstance(data_url, str) or "," not in data_url:
+        raise InvalidImageError("Image must be a base64 data URL")
     header, encoded = data_url.split(",", 1)
-    data = base64.b64decode(encoded)
 
     # Open image and convert to grayscale
-    img = Image.open(BytesIO(data)).convert("L")
+    try:
+        data = base64.b64decode(encoded)
+        img = Image.open(BytesIO(data)).convert("L")
+    except (ValueError, OSError):
+        raise InvalidImageError("Image could not be decoded")
     img = np.array(img)
+
+    # Same cut-off center_and_pad_exact uses to separate ink from background
+    if not (img > 128).any():
+        raise InvalidImageError("Canvas is empty. Draw a digit first.")
 
     # Center and resize to 28x28
     digit_28x28 = center_and_pad_exact(img)

@@ -23,6 +23,7 @@ def canvas_data_url(strokes=()):
 
 
 SEVEN = canvas_data_url([[(70, 60), (210, 60)], [(210, 60), (120, 230)]])
+BLANK = canvas_data_url()
 
 
 class ApiTestCase(SimpleTestCase):
@@ -40,6 +41,41 @@ class ApiTestCase(SimpleTestCase):
         return ml_model.softmax(
             ml_model.relu(X @ ml_model.W1 + ml_model.b1) @ ml_model.W2 + ml_model.b2
         )[0]
+
+
+class RequestValidationTests(ApiTestCase):
+    ENDPOINTS = ("predict_digit", "correct_digit", "explain_digit")
+
+    def test_predicts_drawn_digit(self):
+        res = self.post("predict_digit", {"image": SEVEN})
+
+        self.assertEqual(res.status_code, 200)
+        predictions = res.json()["predictions"]
+        self.assertEqual(len(predictions), 3)
+        self.assertEqual(predictions[0]["digit"], 7)
+
+    def test_rejects_unusable_images(self):
+        for image in (BLANK, "not-a-data-url", "data:image/png;base64,AAAA", 42):
+            for endpoint in self.ENDPOINTS:
+                with self.subTest(endpoint=endpoint, image=str(image)[:30]):
+                    res = self.post(endpoint, {"image": image, "label": 7})
+                    self.assertEqual(res.status_code, 400)
+                    self.assertIn("error", res.json())
+
+    def test_rejects_malformed_json(self):
+        for endpoint in self.ENDPOINTS:
+            for body in ("not json", "[1, 2]"):
+                with self.subTest(endpoint=endpoint, body=body):
+                    res = self.client.post(
+                        f"/api/{endpoint}/", data=body, content_type="application/json"
+                    )
+                    self.assertEqual(res.status_code, 400)
+
+    def test_rejects_non_integer_deactivated_neurons(self):
+        for neurons in (["a"], [1.5], "3", [True]):
+            with self.subTest(neurons=neurons):
+                res = self.post("explain_digit", {"image": SEVEN, "deactivate_neurons": neurons})
+                self.assertEqual(res.status_code, 400)
 
 
 class CorrectDigitTests(ApiTestCase):
