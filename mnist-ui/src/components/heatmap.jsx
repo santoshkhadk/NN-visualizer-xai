@@ -1,6 +1,10 @@
 import React, { useRef, useState } from "react";
 import Plot from "react-plotly.js";
 import { postJson } from "../api";
+import SaliencyHeatmap from "./SaliencyHeatmap";
+
+const formatSigned = (value) =>
+  typeof value === "number" ? `${value >= 0 ? "+" : ""}${value.toFixed(3)}` : "–";
 
 function ExplainHeatmap({ canvasRef }) {
   const [pixelHeatmap, setPixelHeatmap] = useState([]);
@@ -91,23 +95,7 @@ function ExplainHeatmap({ canvasRef }) {
       {processedImage.length > 0 && (
         <div style={{ marginTop: "20px" }}>
           <h3>Processed 28×28 Image (Model Input)</h3>
-          <Plot
-            data={[{
-              z: processedImage,
-              type: "heatmap",
-              colorscale: "grey",
-              interpolation: 'none',
-              origin: 'upper',
-            }]}
-            layout={{
-              width: 400,
-              height: 400,
-              xaxis: { visible: false },
-              yaxis: { visible: false, autorange: "reversed" },
-              margin: { l: 20, r: 20, t: 20, b: 20 }
-            }}
-            config={{ displayModeBar: false }}
-          />
+          <SaliencyHeatmap heatmap={processedImage} colorscale="Greys" />
         </div>
       )}
 
@@ -117,17 +105,7 @@ function ExplainHeatmap({ canvasRef }) {
           {/* LEFT COLUMN */}
           <div>
             <h3>Pixel Importance Heatmap</h3>
-            <Plot
-              data={[{ z: pixelHeatmap, type: "heatmap", colorscale: "Jet" }]}
-              layout={{
-                width: 400,
-                height: 400,
-                xaxis: { visible: false },
-                yaxis: { visible: false, autorange: "reversed" },
-                margin: { l: 20, r: 20, t: 20, b: 20 }
-              }}
-              config={{ displayModeBar: false }}
-            />
+            <SaliencyHeatmap heatmap={pixelHeatmap} />
 
             <h4>Top Neuron Pixel Contributions</h4>
             <div style={{ marginBottom: "10px" }}>
@@ -145,39 +123,13 @@ function ExplainHeatmap({ canvasRef }) {
               ))}
             </div>
 
-            {topNeuronMaps.length > 0 && topNeuronMaps[selectedNeuron] && (
-              <Plot
-                data={[{
-                  z: topNeuronMaps[selectedNeuron],
-                  type: "heatmap",
-                  colorscale: "Jet"
-                }]}
-                layout={{
-                  width: 400,
-                  height: 400,
-                  xaxis: { visible: false },
-                  yaxis: { visible: false, autorange: "reversed" },
-                  margin: { l: 20, r: 20, t: 20, b: 20 }
-                }}
-                config={{ displayModeBar: false }}
-              />
-            )}
+            <SaliencyHeatmap heatmap={topNeuronMaps[selectedNeuron]} />
 
             {/* 🔹 NEW IG Pixel Heatmap */}
             {pixelIG.length > 0 && (
               <div style={{ marginTop: "20px" }}>
                 <h4>Integrated Gradients Pixel Heatmap</h4>
-                <Plot
-                  data={[{ z: pixelIG, type: "heatmap", colorscale: "Viridis" }]}
-                  layout={{
-                    width: 400,
-                    height: 400,
-                    xaxis: { visible: false },
-                    yaxis: { visible: false, autorange: "reversed" },
-                    margin: { l: 20, r: 20, t: 20, b: 20 }
-                  }}
-                  config={{ displayModeBar: false }}
-                />
+                <SaliencyHeatmap heatmap={pixelIG} colorscale="Viridis" />
               </div>
             )}
 
@@ -187,17 +139,12 @@ function ExplainHeatmap({ canvasRef }) {
                 <h4>Top Neuron IG Maps</h4>
                 <div style={{ display: "flex", gap: "10px" }}>
                   {topNeuronsIGMaps.map((m, idx) => (
-                    <Plot
+                    <SaliencyHeatmap
                       key={idx}
-                      data={[{ z: m, type: "heatmap", colorscale: "Viridis" }]}
-                      layout={{
-                        width: 400,
-                        height: 400,
-                        xaxis: { visible: false },
-                        yaxis: { visible: false, autorange: "reversed" },
-                        margin: { l: 5, r: 5, t: 5, b: 5 }
-                      }}
-                      config={{ displayModeBar: false }}
+                      heatmap={m}
+                      title={`Neuron ${topNeuronsIGIdx[idx] ?? idx}`}
+                      colorscale="Viridis"
+                      size={260}
                     />
                   ))}
                 </div>
@@ -218,8 +165,8 @@ function ExplainHeatmap({ canvasRef }) {
               layout={{
                 width: 400,
                 height: 400,
-                yaxis: { title: "Activation" },
-                xaxis: { title: "Neuron Index" },
+                yaxis: { title: { text: "Activation" } },
+                xaxis: { title: { text: "Neuron Index" } },
                 margin: { l: 50, r: 20, t: 20, b: 50 }
               }}
               config={{ displayModeBar: false }}
@@ -230,6 +177,46 @@ function ExplainHeatmap({ canvasRef }) {
               <br />
               <strong>Top neurons:</strong> {topNeurons.join(", ")}
             </p>
+
+            <h4>Contribution to class {predictedClass}</h4>
+            <ul style={{ listStyle: "none", padding: 0 }}>
+              {topNeurons.map((n, idx) => (
+                <li key={n}>
+                  Neuron {n}: <strong>{formatSigned(neuronClassContribs[idx])}</strong>
+                </li>
+              ))}
+            </ul>
+
+            {neuronIG.length > 0 && (
+              <div>
+                <h4>Neuron Integrated Gradients</h4>
+                <Plot
+                  data={[{
+                    y: neuronIG,
+                    type: "bar",
+                    marker: {
+                      color: neuronIG.map((_, idx) =>
+                        topNeuronsIGIdx.includes(idx) ? "red" : "steelblue"
+                      )
+                    }
+                  }]}
+                  layout={{
+                    width: 400,
+                    height: 300,
+                    yaxis: { title: { text: "Attribution" } },
+                    xaxis: { title: { text: "Neuron Index" } },
+                    margin: { l: 50, r: 20, t: 20, b: 50 }
+                  }}
+                  config={{ displayModeBar: false }}
+                />
+                <p>
+                  <strong>Top IG neurons:</strong>{" "}
+                  {topNeuronsIGIdx
+                    .map(n => `${n} (${formatSigned(neuronIG[n])})`)
+                    .join(", ")}
+                </p>
+              </div>
+            )}
 
             <div style={{ background: "#444", padding: "10px", borderRadius: "8px" }}>
               <h4>Deactivate Neurons</h4>
@@ -261,8 +248,8 @@ function ExplainHeatmap({ canvasRef }) {
             layout={{
               width: 820,
               height: 300,
-              yaxis: { title: "Probability" },
-              xaxis: { title: "Digit" },
+              yaxis: { title: { text: "Probability" } },
+              xaxis: { title: { text: "Digit" } },
               margin: { l: 50, r: 20, t: 20, b: 50 }
             }}
             config={{ displayModeBar: false }}

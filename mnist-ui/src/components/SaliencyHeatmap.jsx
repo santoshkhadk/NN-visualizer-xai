@@ -1,26 +1,26 @@
 import React from "react";
 import Plot from "react-plotly.js";
 
-function SaliencyHeatmap({ heatmap }) {
-  if (!heatmap) return null;
+function SaliencyHeatmap({ heatmap, title, colorscale = "Jet", size = 400 }) {
+  if (!heatmap || heatmap.length === 0) return null;
 
   return (
-    <div style={{ width: "400px", margin: "auto" }}>
+    <div style={{ width: `${size}px`, margin: "auto" }}>
       <Plot
         data={[
           {
             z: heatmap,          // 28x28 matrix
             type: "heatmap",
-            colorscale: "Jet",   // nice red-yellow-blue look
+            colorscale,
           }
         ]}
         layout={{
-          title: "Pixel Importance Heatmap",
-          width: 400,
-          height: 400,
+          title: title ? { text: title } : undefined,
+          width: size,
+          height: size,
           xaxis: { visible: false },
           yaxis: { visible: false, autorange: "reversed" },
-          margin: { l: 20, r: 20, t: 40, b: 20 }
+          margin: { l: 20, r: 20, t: title ? 40 : 20, b: 20 }
         }}
         config={{ displayModeBar: false }}
       />
