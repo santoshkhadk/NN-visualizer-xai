@@ -18,10 +18,12 @@ export default function CanvasDraw({
           border: "2px solid white",
           background: "black",
           cursor: "crosshair",
+          touchAction: "none",
         }}
-        onMouseDown={startDrawing}
-        onMouseUp={stopDrawing}
-        onMouseMove={draw}
+        onPointerDown={startDrawing}
+        onPointerUp={stopDrawing}
+        onPointerCancel={stopDrawing}
+        onPointerMove={draw}
       />
 
       <div style={{ marginTop: "10px" }}>

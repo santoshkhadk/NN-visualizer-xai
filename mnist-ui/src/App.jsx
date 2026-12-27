@@ -7,31 +7,50 @@ import { postJson } from "./api";
 
 function App() {
   const canvasRef = useRef(null);
-  const [drawing, setDrawing] = useState(false);
+  const drawing = useRef(false);
   const [predictions, setPredictions] = useState(null);
   const [error, setError] = useState("");
 
-  const startDrawing = () => setDrawing(true);
+  const canvasPoint = (e) => {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    // rect includes the border, the drawing surface starts inside it
+    return [
+      e.clientX - rect.left - canvas.clientLeft,
+      e.clientY - rect.top - canvas.clientTop,
+    ];
+  };
+
+  const startDrawing = (e) => {
+    drawing.current = true;
+    // Keep receiving moves and the release even if the pointer leaves the canvas
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const ctx = canvasRef.current.getContext("2d");
+    ctx.beginPath();
+    ctx.moveTo(...canvasPoint(e));
+    draw(e);
+  };
 
   const stopDrawing = () => {
-    setDrawing(false);
+    drawing.current = false;
     canvasRef.current.getContext("2d").beginPath();
   };
 
   const draw = (e) => {
-    if (!drawing) return;
+    if (!drawing.current) return;
 
     const ctx = canvasRef.current.getContext("2d");
-    const rect = canvasRef.current.getBoundingClientRect();
+    const [x, y] = canvasPoint(e);
 
     ctx.lineWidth = 15;
     ctx.lineCap = "round";
     ctx.strokeStyle = "white";
 
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.lineTo(x, y);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.moveTo(x, y);
   };
 
   const clearCanvas = () => {
