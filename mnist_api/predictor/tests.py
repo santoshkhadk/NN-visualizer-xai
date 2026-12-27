@@ -62,3 +62,25 @@ class CorrectDigitTests(ApiTestCase):
                 self.assertEqual(res.status_code, 400)
 
         np.testing.assert_array_equal(ml_model.W2, before)
+
+
+class ExplainDigitTests(ApiTestCase):
+    def explain(self, **extra):
+        res = self.post("explain_digit", {"image": SEVEN, **extra})
+        self.assertEqual(res.status_code, 200)
+        return res.json()["explanation"]
+
+    def test_deactivating_neurons_changes_output_probabilities(self):
+        baseline = self.explain()
+        top = baseline["top_neurons"]
+
+        ablated = self.explain(deactivate_neurons=top)
+
+        activations = ablated["hidden_activations"][0]
+        self.assertEqual([activations[n] for n in top], [0.0] * len(top))
+        self.assertTrue(set(top).isdisjoint(ablated["top_neurons"]))
+        predicted = baseline["predicted_class"]
+        self.assertLess(
+            ablated["output_probs"][0][predicted], baseline["output_probs"][0][predicted]
+        )
+        self.assertAlmostEqual(sum(ablated["output_probs"][0]), 1.0)
