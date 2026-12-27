@@ -1,0 +1,7 @@
+# Tested with Python 3.12, Django 4.2.29, django-cors-headers 4.9.0,
+# numpy 2.2.1, opencv-python 4.13.0 and Pillow 11.1.0
+Django>=4.2
+django-cors-headers
+numpy
+opencv-python
+Pillow
