@@ -1,36 +1,27 @@
 import React, { useState } from "react";
+import { postJson } from "../api";
 
 export default function CorrectionBox({ canvasRef, onTrained }) {
   const [correctDigit, setCorrectDigit] = useState("");
   const [msg, setMsg] = useState("");
 
   const sendCorrection = async () => {
-    if (correctDigit === "") {
-      alert("Enter correct digit");
+    const label = Number(correctDigit);
+    if (correctDigit === "" || !Number.isInteger(label) || label < 0 || label > 9) {
+      setMsg("Enter the correct digit (0-9)");
       return;
     }
 
     try {
-      const res = await fetch("http://localhost:8000/api/correct_digit/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image: canvasRef.current.toDataURL(),
-          label: parseInt(correctDigit),
-        }),
+      await postJson("correct_digit", {
+        image: canvasRef.current.toDataURL(),
+        label,
       });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        setMsg("✅ Model trained!");
-        setCorrectDigit("");
-        onTrained && onTrained(); // re-predict
-      } else {
-        setMsg("❌ Training failed");
-      }
+      setMsg("✅ Model trained! (kept in memory until the server restarts)");
+      setCorrectDigit("");
+      onTrained && onTrained(); // re-predict
     } catch (e) {
-      setMsg("Server error");
+      setMsg(`❌ ${e.message}`);
     }
   };
 

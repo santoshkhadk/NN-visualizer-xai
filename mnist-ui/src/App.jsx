@@ -3,11 +3,13 @@ import CanvasDraw from "./components/canva";
 import PredictionList from "./components/predictionList";
 import CorrectionBox from "./components/correctionBox";
 import ExplainHeatmap from "./components/heatmap";
+import { postJson } from "./api";
 
 function App() {
   const canvasRef = useRef(null);
   const [drawing, setDrawing] = useState(false);
   const [predictions, setPredictions] = useState(null);
+  const [error, setError] = useState("");
 
   const startDrawing = () => setDrawing(true);
 
@@ -37,22 +39,19 @@ function App() {
     ctx.fillStyle = "black";
     ctx.fillRect(0, 0, 280, 280);
     setPredictions(null);
+    setError("");
   };
 
   const predictDigit = async () => {
-    const dataURL = canvasRef.current.toDataURL();
-
     try {
-      const res = await fetch("http://localhost:8000/api/predict_digit/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: dataURL }),
+      const result = await postJson("predict_digit", {
+        image: canvasRef.current.toDataURL(),
       });
-
-      const result = await res.json();
-      if (result.predictions) setPredictions(result.predictions);
+      setPredictions(result.predictions);
+      setError("");
     } catch (e) {
-      console.error(e);
+      setPredictions(null);
+      setError(e.message);
     }
   };
 
@@ -68,6 +67,8 @@ function App() {
         predictDigit={predictDigit}
         clearCanvas={clearCanvas}
       />
+
+      {error && <p role="alert" style={{ color: "#ff8080" }}>{error}</p>}
 
       <PredictionList predictions={predictions} />
 

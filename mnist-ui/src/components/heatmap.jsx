@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import Plot from "react-plotly.js";
+import { postJson } from "../api";
 
 function ExplainHeatmap({ canvasRef }) {
   const [pixelHeatmap, setPixelHeatmap] = useState([]);
@@ -21,47 +22,36 @@ function ExplainHeatmap({ canvasRef }) {
   const [topNeuronsIGIdx, setTopNeuronsIGIdx] = useState([]);
 
   const [deactivated, setDeactivated] = useState([]);
+  const [error, setError] = useState("");
 
   const explainDigit = async () => {
-    const dataURL = canvasRef.current.toDataURL();
-
     try {
-      const res = await fetch("http://localhost:8000/api/explain_digit/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image: dataURL,
-          deactivate_neurons: deactivated
-        }),
+      const result = await postJson("explain_digit", {
+        image: canvasRef.current.toDataURL(),
+        deactivate_neurons: deactivated
       });
 
-      const result = await res.json();
+      const exp = result.explanation;
+      setError("");
 
-      if (result.explanation) {
-        const exp = result.explanation;
+      // 🔹 Existing feature states (do NOT remove)
+      setPixelHeatmap(exp.pixel_heatmap || []);
+      setTopNeuronMaps(exp.top_neuron_maps || []);
+      setNeuronClassContribs(exp.neuron_class_contribs || []);
+      setSelectedNeuron(0);
+      setHiddenActivations(exp.hidden_activations?.[0] || []);
+      setTopNeurons(exp.top_neurons || []);
+      setOutputProbs(exp.output_probs);
+      setPredictedClass(exp.predicted_class ?? null);
+      setProcessedImage(result.processed_image || []);
 
-        // 🔹 Existing feature states (do NOT remove)
-        setPixelHeatmap(exp.pixel_heatmap || []);
-        setTopNeuronMaps(exp.top_neuron_maps || []);
-        setNeuronClassContribs(exp.neuron_class_contribs || []);
-        setSelectedNeuron(0);
-        setHiddenActivations(exp.hidden_activations?.[0] || []);
-        setTopNeurons(exp.top_neurons || []);
-        setOutputProbs(exp.output_probs);
-        setPredictedClass(exp.predicted_class ?? null);
-        setProcessedImage(result.processed_image || []);
-
-        // 🔹 NEW IG features
-        if (exp.pixel_ig) setPixelIG(exp.pixel_ig);
-        if (exp.neuron_ig) setNeuronIG(exp.neuron_ig);
-        if (exp.top_neurons_ig_maps) setTopNeuronsIGMaps(exp.top_neurons_ig_maps);
-        if (exp.top_neurons_ig_idx) setTopNeuronsIGIdx(exp.top_neurons_ig_idx);
-
-      } else {
-        console.error(result.error);
-      }
+      // 🔹 NEW IG features
+      if (exp.pixel_ig) setPixelIG(exp.pixel_ig);
+      if (exp.neuron_ig) setNeuronIG(exp.neuron_ig);
+      if (exp.top_neurons_ig_maps) setTopNeuronsIGMaps(exp.top_neurons_ig_maps);
+      if (exp.top_neurons_ig_idx) setTopNeuronsIGIdx(exp.top_neurons_ig_idx);
     } catch (err) {
-      console.error("Error fetching explanation:", err);
+      setError(err.message);
     }
   };
 
@@ -86,6 +76,8 @@ function ExplainHeatmap({ canvasRef }) {
   return (
     <div style={{ marginTop: "20px" }}>
       <button onClick={explainDigit}>Explain Prediction</button>
+
+      {error && <p role="alert" style={{ color: "#ff8080" }}>{error}</p>}
 
       {/* 🔥 SHOW PROCESSED 28x28 IMAGE */}
       {processedImage.length > 0 && (
