@@ -12,12 +12,17 @@ class InvalidImageError(ValueError):
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 model_path = os.path.join(BASE_DIR, "mnist_xai_2500.npz")
-data = np.load(model_path)
 
-W1 = data["W1"]
-b1 = data["b1"]
-W2 = data["W2"]
-b2 = data["b2"]
+def load_weights():
+    data = np.load(model_path)
+    return data["W1"], data["b1"], data["W2"], data["b2"]
+
+W1, b1, W2, b2 = load_weights()
+
+def reset_weights():
+    """Discards in-memory corrections by reloading the saved weights."""
+    global W1, b1, W2, b2
+    W1, b1, W2, b2 = load_weights()
 
 def relu(x):
     return np.maximum(0, x)

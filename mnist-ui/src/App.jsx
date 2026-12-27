@@ -91,7 +91,11 @@ function App() {
 
       <PredictionList predictions={predictions} />
 
-      <CorrectionBox canvasRef={canvasRef} onTrained={predictDigit} />
+      <CorrectionBox
+        canvasRef={canvasRef}
+        onTrained={predictDigit}
+        onReset={() => predictions && predictDigit()}
+      />
       <ExplainHeatmap canvasRef={canvasRef} />
     </div>
   );

@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { postJson } from "../api";
 
-export default function CorrectionBox({ canvasRef, onTrained }) {
+export default function CorrectionBox({ canvasRef, onTrained, onReset }) {
   const [correctDigit, setCorrectDigit] = useState("");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const sendCorrection = async () => {
     const label = Number(correctDigit);
@@ -12,6 +13,7 @@ export default function CorrectionBox({ canvasRef, onTrained }) {
       return;
     }
 
+    setBusy(true);
     try {
       await postJson("correct_digit", {
         image: canvasRef.current.toDataURL(),
@@ -22,6 +24,21 @@ export default function CorrectionBox({ canvasRef, onTrained }) {
       onTrained && onTrained(); // re-predict
     } catch (e) {
       setMsg(`❌ ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetModel = async () => {
+    setBusy(true);
+    try {
+      await postJson("reset_model", {});
+      setMsg("↩️ Corrections discarded, model is back to the saved weights");
+      onReset && onReset();
+    } catch (e) {
+      setMsg(`❌ ${e.message}`);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -39,7 +56,10 @@ export default function CorrectionBox({ canvasRef, onTrained }) {
         style={{ padding: "6px", marginRight: "10px", width: "8em" }}
       />
 
-      <button onClick={sendCorrection}>Train Model</button>
+      <button onClick={sendCorrection} disabled={busy}>Train Model</button>
+      <button onClick={resetModel} disabled={busy} style={{ marginLeft: "10px" }}>
+        Reset Model
+      </button>
 
       {msg && <p>{msg}</p>}
     </div>

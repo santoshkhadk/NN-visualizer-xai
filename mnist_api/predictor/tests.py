@@ -99,6 +99,16 @@ class CorrectDigitTests(ApiTestCase):
 
         np.testing.assert_array_equal(ml_model.W2, before)
 
+    def test_reset_discards_corrections(self):
+        original = self.probabilities(SEVEN)
+        self.post("correct_digit", {"image": SEVEN, "label": 3})
+        self.assertFalse(np.allclose(self.probabilities(SEVEN), original))
+
+        res = self.post("reset_model", {})
+
+        self.assertEqual(res.status_code, 200)
+        np.testing.assert_allclose(self.probabilities(SEVEN), original)
+
 
 class ExplainDigitTests(ApiTestCase):
     def explain(self, **extra):

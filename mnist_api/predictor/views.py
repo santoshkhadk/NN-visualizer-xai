@@ -1,7 +1,7 @@
 import json
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse
-from .ml_model import InvalidImageError, preprocess_canvas_image, predict_top3, train_on_sample, explain_with_deactivation, integrated_gradients
+from .ml_model import InvalidImageError, preprocess_canvas_image, predict_top3, train_on_sample, reset_weights, explain_with_deactivation, integrated_gradients
 
 
 class BadRequest(Exception):
@@ -74,6 +74,13 @@ def correct_digit(request):
             return bad_request(e)
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)
+
+    return JsonResponse({"error": "Invalid request"}, status=400)
+@csrf_exempt
+def reset_model(request):
+    if request.method == "POST":
+        reset_weights()
+        return JsonResponse({"message": "Model reset to the saved weights"})
 
     return JsonResponse({"error": "Invalid request"}, status=400)
 @csrf_exempt
