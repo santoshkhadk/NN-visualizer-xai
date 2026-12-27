@@ -100,7 +100,7 @@ function ExplainHeatmap({ canvasRef }) {
       )}
 
       {pixelHeatmap.length > 0 && hiddenActivations.length > 0 && (
-        <div style={{ display: "flex", gap: "40px", marginTop: "20px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "40px", marginTop: "20px" }}>
 
           {/* LEFT COLUMN */}
           <div>
@@ -115,6 +115,7 @@ function ExplainHeatmap({ canvasRef }) {
                   onClick={() => setSelectedNeuron(idx)}
                   style={{
                     marginRight: "5px",
+                    color: "#111",
                     background: idx === selectedNeuron ? "#ff6666" : "#ccc"
                   }}
                 >
@@ -137,7 +138,7 @@ function ExplainHeatmap({ canvasRef }) {
             {topNeuronsIGMaps.length > 0 && (
               <div>
                 <h4>Top Neuron IG Maps</h4>
-                <div style={{ display: "flex", gap: "10px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px" }}>
                   {topNeuronsIGMaps.map((m, idx) => (
                     <SaliencyHeatmap
                       key={idx}

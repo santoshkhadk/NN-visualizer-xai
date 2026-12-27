@@ -36,7 +36,7 @@ export default function CorrectionBox({ canvasRef, onTrained }) {
         value={correctDigit}
         onChange={(e) => setCorrectDigit(e.target.value)}
         placeholder="Correct digit"
-        style={{ padding: "6px", marginRight: "10px" }}
+        style={{ padding: "6px", marginRight: "10px", width: "8em" }}
       />
 
       <button onClick={sendCorrection}>Train Model</button>
