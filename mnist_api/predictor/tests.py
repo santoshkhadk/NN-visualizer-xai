@@ -84,3 +84,24 @@ class ExplainDigitTests(ApiTestCase):
             ablated["output_probs"][0][predicted], baseline["output_probs"][0][predicted]
         )
         self.assertAlmostEqual(sum(ablated["output_probs"][0]), 1.0)
+
+
+class IntegratedGradientsTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        _, self.X = ml_model.preprocess_canvas_image(SEVEN)
+        self.result = ml_model.integrated_gradients(self.X)
+
+    def logits(self, X):
+        return (ml_model.relu(X @ ml_model.W1 + ml_model.b1) @ ml_model.W2 + ml_model.b2)[0]
+
+    def test_pixel_attributions_sum_to_logit_difference(self):
+        target = int(np.argmax(self.logits(self.X)))
+        expected = self.logits(self.X)[target] - self.logits(np.zeros_like(self.X))[target]
+
+        self.assertAlmostEqual(self.result["pixel_ig"].sum(), expected, delta=0.05)
+
+    def test_top_neuron_maps_are_normalised(self):
+        for neuron_map in self.result["top_neurons_ig_maps"]:
+            self.assertAlmostEqual(neuron_map.min(), 0.0)
+            self.assertAlmostEqual(neuron_map.max(), 1.0, places=5)

@@ -357,8 +357,9 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
         pixel_gradients += dX
         neuron_gradients += a1_step[0] * W2[:, target_class]
 
-    pixel_ig = (X - baseline) * (pixel_gradients / steps)
-    neuron_ig = neuron_gradients / steps
+    # steps + 1 points were sampled along the path, endpoints included
+    pixel_ig = (X - baseline) * (pixel_gradients / (steps + 1))
+    neuron_ig = neuron_gradients / (steps + 1)
 
     # Top_k neurons by IG
     top_neurons_idx = neuron_ig.argsort()[::-1][:top_k]
@@ -366,7 +367,8 @@ def integrated_gradients(X, target_class=None, baseline=None, steps=50, top_k=3)
     for idx in top_neurons_idx:
         pixel_map = neuron_ig[idx] * W1[:, idx]
         pixel_map = pixel_map.reshape(28,28)
-        pixel_map = (pixel_map - pixel_map.min()) / (pixel_map.max() + 1e-8)
+        pixel_map = pixel_map - pixel_map.min()
+        pixel_map = pixel_map / (pixel_map.max() + 1e-8)
         top_neurons_ig_maps.append(pixel_map)
 
     return {
