@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Plot from "react-plotly.js";
 import { postJson } from "../api";
 
@@ -23,13 +23,19 @@ function ExplainHeatmap({ canvasRef }) {
 
   const [deactivated, setDeactivated] = useState([]);
   const [error, setError] = useState("");
+  const latestRequest = useRef(0);
 
-  const explainDigit = async () => {
+  const explainDigit = async (deactivate = deactivated) => {
+    const requestId = ++latestRequest.current;
+
     try {
       const result = await postJson("explain_digit", {
         image: canvasRef.current.toDataURL(),
-        deactivate_neurons: deactivated
+        deactivate_neurons: deactivate
       });
+
+      // A newer toggle was sent while this one was in flight
+      if (requestId !== latestRequest.current) return;
 
       const exp = result.explanation;
       setError("");
@@ -51,31 +57,33 @@ function ExplainHeatmap({ canvasRef }) {
       if (exp.top_neurons_ig_maps) setTopNeuronsIGMaps(exp.top_neurons_ig_maps);
       if (exp.top_neurons_ig_idx) setTopNeuronsIGIdx(exp.top_neurons_ig_idx);
     } catch (err) {
-      setError(err.message);
+      if (requestId === latestRequest.current) setError(err.message);
     }
   };
 
   const getNeuronColors = () => {
     if (!hiddenActivations.length) return [];
     const top3 = new Set(topNeurons.slice(0, 3));
-    return hiddenActivations.map((_, idx) =>
-      top3.has(idx)
-        ? (deactivated.includes(idx) ? "gray" : "red")
-        : "orange"
-    );
+    return hiddenActivations.map((_, idx) => {
+      if (deactivated.includes(idx)) return "gray";
+      return top3.has(idx) ? "red" : "orange";
+    });
   };
 
   const toggleDeactivate = (n) => {
-    if (deactivated.includes(n)) {
-      setDeactivated(deactivated.filter(x => x !== n));
-    } else {
-      setDeactivated([...deactivated, n]);
-    }
+    const next = deactivated.includes(n)
+      ? deactivated.filter(x => x !== n)
+      : [...deactivated, n];
+    setDeactivated(next);
+    explainDigit(next);
   };
+
+  // Deactivated neurons drop out of the top list, so keep them selectable
+  const neuronChoices = [...new Set([...topNeurons, ...deactivated])];
 
   return (
     <div style={{ marginTop: "20px" }}>
-      <button onClick={explainDigit}>Explain Prediction</button>
+      <button onClick={() => explainDigit()}>Explain Prediction</button>
 
       {error && <p role="alert" style={{ color: "#ff8080" }}>{error}</p>}
 
@@ -223,9 +231,9 @@ function ExplainHeatmap({ canvasRef }) {
               <strong>Top neurons:</strong> {topNeurons.join(", ")}
             </p>
 
-            <div style={{ background: "red" }}>
+            <div style={{ background: "#444", padding: "10px", borderRadius: "8px" }}>
               <h4>Deactivate Neurons</h4>
-              {topNeurons.map(n => (
+              {neuronChoices.map(n => (
                 <label key={n} style={{ display: "block" }}>
                   <input
                     type="checkbox"
